@@ -1,5 +1,17 @@
 # @better-auth/prisma-adapter
 
+## 1.7.31
+
+### Patch Changes
+
+- [#13163](https://github.com/better-auth/better-auth/pull/13163) [`2b9aaa7`](https://github.com/better-auth/better-auth/commit/2b9aaa7bece6926c1df485dc0cab207538d10d5d) Thanks [@gustavovalverde](https://github.com/gustavovalverde)! - `incrementOne` now starts a NULL counter from 0 in the Kysely, Drizzle, Prisma, and MongoDB adapters. Before, a nullable counter that held NULL stayed NULL on SQL databases and made the update fail on MongoDB. A guard such as `count > 0` still does not match a NULL counter.
+
+  On MongoDB, increments now run as an update pipeline, which needs MongoDB 4.2 or later. Calls that only set fields still use a plain `$set`.
+
+- [#13163](https://github.com/better-auth/better-auth/pull/13163) [`2b9aaa7`](https://github.com/better-auth/better-auth/commit/2b9aaa7bece6926c1df485dc0cab207538d10d5d) Thanks [@gustavovalverde](https://github.com/gustavovalverde)! - The Prisma adapter's `delete` and `consumeOne` now use an `id` condition as the record key only when it is a case-sensitive equality. A condition such as `id` not equal to a value used to be read as the key, so the call could delete the record the condition excluded. `delete` with such a condition now removes one record that matches the whole predicate.
+
+- [#13163](https://github.com/better-auth/better-auth/pull/13163) [`2b9aaa7`](https://github.com/better-auth/better-auth/commit/2b9aaa7bece6926c1df485dc0cab207538d10d5d) Thanks [@gustavovalverde](https://github.com/gustavovalverde)! - The Prisma adapter's `update` and `incrementOne` now keep every condition when a predicate compares the same field twice. Only the last condition used to apply, so the call could change a record that an earlier condition excluded.
+
 ## 1.7.30
 
 ## 1.7.29

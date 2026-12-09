@@ -1,5 +1,13 @@
 # @better-auth/sso
 
+## 1.7.31
+
+### Patch Changes
+
+- [#13200](https://github.com/better-auth/better-auth/pull/13200) [`62671c1`](https://github.com/better-auth/better-auth/commit/62671c175d6e6a39e2ca2e5c5cb25a0175bc7f2d) Thanks [@gustavovalverde](https://github.com/gustavovalverde)! - Require an exact, statically configured origin for SSO private-network access. Wildcards and dynamic trusted origins still work for callback checks.
+
+- [#13192](https://github.com/better-auth/better-auth/pull/13192) [`f525db2`](https://github.com/better-auth/better-auth/commit/f525db212f10276f2543cc4cdfbbf193f2e3f907) Thanks [@bytaesu](https://github.com/bytaesu)! - `private_key_jwt` client assertions can now be signed with ML-DSA-44, ML-DSA-65, and ML-DSA-87, from a JWK or a PKCS#8 key, including through an SSO provider's `privateKeyAlgorithm`.
+
 ## 1.7.30
 
 ## 1.7.29

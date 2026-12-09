@@ -1,5 +1,11 @@
 # @better-auth/api-key
 
+## 1.7.31
+
+### Patch Changes
+
+- [#13199](https://github.com/better-auth/better-auth/pull/13199) [`60d9eeb`](https://github.com/better-auth/better-auth/commit/60d9eeb87382c03134c9011405a4f479e604c943) Thanks [@gustavovalverde](https://github.com/gustavovalverde)! - Creating, updating, and deleting API keys now require a session read from the database or secondary storage, even when a hook read the session from the cookie cache first. A revoked session, or a session built from another API key, gets a 401.
+
 ## 1.7.30
 
 ## 1.7.29
