@@ -593,6 +593,10 @@ async function assertClientLinkedToResources(
  * Disabled resources still count, because their issued tokens keep verifying
  * until they expire.
  *
+ * Reads the rows directly rather than through {@link getResource}: the
+ * resource cache is process-wide and keyed only by identifier, so an
+ * authorization decision must not depend on it.
+ *
  * @internal
  */
 export async function isClientResourceServerForAnyAudience(
@@ -605,10 +609,15 @@ export async function isClientResourceServerForAnyAudience(
 	if (identifiers.length === 0 || identifiers.length > MAX_AUD_VALUES) {
 		return false;
 	}
-	const rows = await Promise.all(
-		identifiers.map((identifier) => getResource(ctx, opts, identifier)),
+	await seedResourcesOnce(ctx.context, opts);
+	const rows = await ctx.context.adapter.findMany<OAuthResource>({
+		model: opts.schema?.oauthResource?.modelName ?? "oauthResource",
+		where: [{ field: "identifier", operator: "in", value: identifiers }],
+		limit: identifiers.length,
+	});
+	return (rows ?? []).some(
+		(row) => row.serverClientIds?.includes(clientId) === true,
 	);
-	return rows.some((row) => row?.serverClientIds?.includes(clientId) === true);
 }
 
 /**

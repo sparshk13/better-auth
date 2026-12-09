@@ -60,6 +60,9 @@ function toWireResource(row: OAuthResource): OAuthResource {
 	return {
 		...row,
 		allowedScopes: row.allowedScopes?.length ? row.allowedScopes : null,
+		// Rows written before the column existed hold `null`; report `[]` so a
+		// response can be sent back through PATCH unchanged.
+		serverClientIds: row.serverClientIds ?? [],
 	};
 }
 

@@ -8,6 +8,7 @@ import {
 	collectResourceInputs,
 	getResource,
 	invalidateResourceCache,
+	isClientResourceServerForAnyAudience,
 	resetSeedStateForTests,
 	seedResources,
 	seedResourcesOnce,
@@ -379,5 +380,104 @@ describe("getResource + cache", () => {
 			identifier,
 		);
 		expect(third?.name).toBe("Mutated externally");
+	});
+});
+
+describe("isClientResourceServerForAnyAudience", () => {
+	const identifier = "https://api.example.com/served";
+	const cachedResources = new Set([identifier]);
+
+	afterEach(() => {
+		invalidateResourceCache();
+	});
+
+	it("reads serverClientIds from each provider's own database, not the resource cache", async () => {
+		const designated = await bootWithResourcesOption({
+			resources: [{ identifier, serverClientIds: ["rs-client"] }],
+			cachedResources,
+		});
+		const other = await bootWithResourcesOption({
+			resources: [identifier],
+			cachedResources,
+		});
+		const designatedCtx = {
+			context: await designated.auth.$context,
+		} as never;
+		const otherCtx = { context: await other.auth.$context } as never;
+
+		// Populate the process-wide cache with the designating provider's row.
+		const cached = await getResource(
+			designatedCtx,
+			designated.opts,
+			identifier,
+		);
+		expect(cached?.serverClientIds).toEqual(["rs-client"]);
+
+		await expect(
+			isClientResourceServerForAnyAudience(
+				designatedCtx,
+				designated.opts,
+				"rs-client",
+				[identifier],
+			),
+		).resolves.toBe(true);
+		await expect(
+			isClientResourceServerForAnyAudience(otherCtx, other.opts, "rs-client", [
+				identifier,
+			]),
+		).resolves.toBe(false);
+	});
+
+	it("applies a removal from serverClientIds immediately while the resource is cached", async () => {
+		const instance = await bootWithResourcesOption({
+			resources: [{ identifier, serverClientIds: ["rs-client"] }],
+			cachedResources,
+		});
+		const ctx = await instance.auth.$context;
+		const endpointCtx = { context: ctx } as never;
+
+		await getResource(endpointCtx, instance.opts, identifier);
+		await expect(
+			isClientResourceServerForAnyAudience(
+				endpointCtx,
+				instance.opts,
+				"rs-client",
+				[identifier],
+			),
+		).resolves.toBe(true);
+
+		// Change the row without invalidating the cache, as another process would.
+		await ctx.adapter.update({
+			model: "oauthResource",
+			where: [{ field: "identifier", value: identifier }],
+			update: { serverClientIds: [] },
+		});
+		const stale = await getResource(endpointCtx, instance.opts, identifier);
+		expect(stale?.serverClientIds).toEqual(["rs-client"]);
+
+		await expect(
+			isClientResourceServerForAnyAudience(
+				endpointCtx,
+				instance.opts,
+				"rs-client",
+				[identifier],
+			),
+		).resolves.toBe(false);
+	});
+
+	it("returns false without a query when there are no audiences", async () => {
+		const instance = await bootWithResourcesOption();
+		const ctx = await instance.auth.$context;
+		const findMany = vi.spyOn(ctx.adapter, "findMany");
+		await expect(
+			isClientResourceServerForAnyAudience(
+				{ context: ctx } as never,
+				instance.opts,
+				"rs-client",
+				[],
+			),
+		).resolves.toBe(false);
+		expect(findMany).not.toHaveBeenCalled();
+		findMany.mockRestore();
 	});
 });
