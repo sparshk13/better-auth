@@ -83,6 +83,7 @@ function buildResourceRow(input: OAuthResourceInput, now: Date) {
 		allowedScopes: input.allowedScopes ?? [],
 		customClaims: input.customClaims ?? null,
 		dpopBoundAccessTokensRequired: input.dpopBoundAccessTokensRequired ?? false,
+		serverClientIds: input.serverClientIds ?? [],
 		disabled: input.disabled ?? false,
 		policyVersion: 1,
 		metadata: input.metadata ?? null,
@@ -204,6 +205,7 @@ export async function updateResourceEndpoint(
 		"allowedScopes",
 		"customClaims",
 		"dpopBoundAccessTokensRequired",
+		"serverClientIds",
 		"disabled",
 		"metadata",
 	];

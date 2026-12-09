@@ -197,18 +197,10 @@ async function isActive(
  */
 async function createResourceServer(server: TestServer) {
 	const resourceServer = await server.createClient();
-	const ctx = await server.auth.$context;
-	await ctx.adapter.create<{
-		clientId: string;
-		resourceId: string;
-		createdAt: Date;
-	}>({
-		model: "oauthClientResource",
-		data: {
-			clientId: resourceServer.client_id,
-			resourceId: resource,
-			createdAt: new Date(),
-		},
+	await server.auth.api.adminUpdateOAuthResource({
+		headers: server.headers,
+		params: { identifier: resource },
+		body: { serverClientIds: [resourceServer.client_id] },
 	});
 	return resourceServer;
 }

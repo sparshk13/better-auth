@@ -34,7 +34,7 @@ Only the OAuth provider plugins add columns in 1.8. Every `oauthProvider()` setu
   * `acr`, `amr`, and `grantId` on `oauthRefreshToken`
   * `act`, `grantId`, and `accessTokenClaims` on `oauthAccessToken`
   * `expiresAt`, `sectorIdentifier`, `frontchannelLogoutUri`, `frontchannelLogoutSessionRequired`, and `requirePushedAuthorizationRequests` on `oauthClient`
-  * `accessTokenFormat` on `oauthResource`
+  * `accessTokenFormat` and `serverClientIds` on `oauthResource`
 * `oauthDeviceAuthorization()` adds `referenceId`, `authTime`, `acr`, and `amr` on `deviceCode`.
 
 Apply the schema, then deploy the 1.8 packages. With the built-in Kysely adapter, run `npx auth@latest migrate`. With Drizzle, Prisma, or a custom schema workflow, run `npx auth@latest generate`, review the output, and apply it with your migration tooling. MongoDB needs no migration.
@@ -262,6 +262,26 @@ oauthProvider({
 * In an extension grant, `provider.validateAccessToken` returns `{ active: false }` for an unknown token instead of throwing. `provider.requireActiveAccessToken` still throws.
 
 **What to do:** update clients and tests that expect the old status codes.
+
+### Resource servers are listed on the resource
+
+This applies if a resource server introspects tokens that were issued to other clients, such as an API that verifies opaque tokens with `remoteVerify`.
+
+In 1.7, any client linked to a resource could introspect the tokens other clients received for that resource. A link only says that a client may request tokens for the resource, and dynamic registration, CIMD, and `clientRegistrationDefaultResources` create links too. In 1.8, each resource lists the clients that serve it in a new `serverClientIds` field, and only those clients can introspect tokens issued to other clients. A client that is only linked gets `{ "active": false }`, the response for an unknown token. A client introspecting its own tokens is not affected. With `oauthTokenExchange()`, the same list decides which clients may exchange tokens issued to other clients.
+
+Only an admin sets `serverClientIds`, through the `resources` option or `adminCreateOAuthResource` and `adminUpdateOAuthResource`. Registration and linking never change it.
+
+**What to do:** after you apply the schema, add the client ID of each resource server to the resource it serves. Until you do, its introspection of other clients' tokens reports them inactive.
+
+```ts title="designate-resource-server.ts"
+await auth.api.adminUpdateOAuthResource({
+  headers,
+  params: { identifier: "https://api.example.com" },
+  body: { serverClientIds: [apiClientId] },
+});
+```
+
+To set it from config instead, add `serverClientIds` to the resource's entry in `resources`. An existing row picks up the change only with `resourceSeedMode: "merge"` or `"overwrite"`.
 
 ### Revoking a refresh token revokes its grant
 
@@ -627,6 +647,10 @@ These provider features are new or opt-in, and need no action when you upgrade:
 
 This section applies if you verify access tokens with `verifyAccessTokenRequest` from `better-auth/oauth2` or the resource client, answer with `createResourceServerChallenge` from `@better-auth/oauth-provider`, use the MCP handler, or call `getProtectedResourceMetadata`.
 
+### Introspection needs the provider to list your API
+
+If your API introspects tokens that other clients received, for example with `remoteVerify`, the provider must list your API's client ID in the resource's `serverClientIds`. A client that is only linked to the resource now gets `{ "active": false }`. See [Resource servers are listed on the resource](#resource-servers-are-listed-on-the-resource).
+
 ### `requireMcpAuth` checks tokens against the provider's records
 
 When the OAuth provider runs in the same process, `requireMcpAuth` now checks each access token against its records instead of verifying JWT signatures alone. It accepts opaque access tokens, and an opaque token that was revoked, whose session ended, or whose client is disabled fails on the next request. A JWT access token fails once revoked only with `revocableJwtAccessTokens: true`, and a JWT whose session ended or whose client is disabled fails on the next request. The handler's claims carry the `sub` the token carries: for a client with `subject_type: "pairwise"`, an opaque token's pairwise subject, and a JWT's pairwise subject when you set `accessTokenSubject: "pairwise"`.
@@ -733,10 +757,10 @@ The SimpleWebAuthn types that `@better-auth/passkey/client` re-exports now come 
 
 **What to do:**
 
-- Run the passkey plugin on Node.js 22 or newer, or Deno 2.4 or newer.
-- To keep offering only EdDSA, ES256, and RS256, set `registration.supportedAlgorithmIDs` to `[-8, -7, -257]`.
-- To keep accepting new passkeys that use one of the algorithms listed above, add its identifier to `registration.supportedAlgorithmIDs`.
-- Replace imports of `AuthenticatorTransportFuture` with `AuthenticatorTransport`, or type transport lists as `string[]`.
+* Run the passkey plugin on Node.js 22 or newer, or Deno 2.4 or newer.
+* To keep offering only EdDSA, ES256, and RS256, set `registration.supportedAlgorithmIDs` to `[-8, -7, -257]`.
+* To keep accepting new passkeys that use one of the algorithms listed above, add its identifier to `registration.supportedAlgorithmIDs`.
+* Replace imports of `AuthenticatorTransportFuture` with `AuthenticatorTransport`, or type transport lists as `string[]`.
 
 ### Electron sign-in waits for two-factor verification
 

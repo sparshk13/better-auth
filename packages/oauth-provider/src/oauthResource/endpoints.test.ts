@@ -1039,3 +1039,63 @@ describe("resource allowedScopes — legacy NULL / explicit null gaps", () => {
 		expect(fetched.allowedScopes).toBeNull();
 	});
 });
+
+describe("resource serverClientIds", () => {
+	const identifier = "https://api.example.com/served";
+
+	it("stores [] by default and updates through the admin endpoints", async () => {
+		const instance = await boot();
+		const headers = await signedInHeaders(instance);
+		const created = (await instance.auth.api.adminCreateOAuthResource({
+			body: { identifier },
+			headers,
+		})) as OAuthResource;
+		expect(created.serverClientIds).toEqual([]);
+
+		const updated = (await instance.auth.api.adminUpdateOAuthResource({
+			params: { identifier },
+			body: { serverClientIds: ["rs-client"] },
+			headers,
+		})) as OAuthResource;
+		expect(updated.serverClientIds).toEqual(["rs-client"]);
+	});
+
+	it("seeds serverClientIds from the resources option", async () => {
+		const instance = await boot({
+			resources: [{ identifier, serverClientIds: ["rs-client"] }],
+		});
+		const headers = await signedInHeaders(instance);
+		const fetched = (await instance.auth.api.adminGetOAuthResource({
+			params: { identifier },
+			headers,
+		})) as OAuthResource;
+		expect(fetched.serverClientIds).toEqual(["rs-client"]);
+	});
+
+	it("is not changed by linking a client to the resource", async () => {
+		const instance = await boot();
+		const headers = await signedInHeaders(instance);
+		await instance.ctx.adapter.create({
+			model: "oauthClient",
+			data: {
+				clientId: "consumer-client",
+				redirectUris: ["https://example.com/callback"],
+				createdAt: new Date(),
+				updatedAt: new Date(),
+			} as never,
+		});
+		await instance.auth.api.adminCreateOAuthResource({
+			body: { identifier },
+			headers,
+		});
+		await instance.auth.api.adminLinkClientResource({
+			params: { identifier, client_id: "consumer-client" },
+			headers,
+		});
+		const fetched = (await instance.auth.api.adminGetOAuthResource({
+			params: { identifier },
+			headers,
+		})) as OAuthResource;
+		expect(fetched.serverClientIds).toEqual([]);
+	});
+});
